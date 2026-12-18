@@ -16,7 +16,7 @@ interface TopNavProps {
   userId: string;
   userEmail: string;
   profile: Profile | null;
-  onUpdateProfile: (updates: { display_name: string; city: string | null; block_reminders_enabled: boolean }) => Promise<void>;
+  onUpdateProfile: (updates: { display_name: string; city: string | null; block_reminders_enabled: boolean; agent_autonomous: boolean }) => Promise<void>;
   onSignOut: () => void;
 }
 

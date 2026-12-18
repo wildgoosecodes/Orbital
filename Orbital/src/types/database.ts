@@ -39,6 +39,7 @@ export interface Profile {
   city: string | null;
   onboarding_completed_at: string | null;
   block_reminders_enabled: boolean;
+  agent_autonomous: boolean;
   created_at: string;
 }
 
@@ -144,4 +145,13 @@ export interface YearGoal {
   status: YearGoalStatus;
   created_at: string;
   updated_at: string;
+}
+
+export interface Conversation {
+  id: string;
+  user_id: string;
+  title: string | null;
+  saved: boolean;
+  last_message_at: string;
+  created_at: string;
 }

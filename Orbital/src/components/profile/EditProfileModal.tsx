@@ -10,13 +10,14 @@ interface EditProfileModalProps {
   onClose: () => void;
   profile: Profile | null;
   userEmail: string;
-  onSave: (updates: { display_name: string; city: string | null; block_reminders_enabled: boolean }) => Promise<void>;
+  onSave: (updates: { display_name: string; city: string | null; block_reminders_enabled: boolean; agent_autonomous: boolean }) => Promise<void>;
 }
 
 export default function EditProfileModal({ open, onClose, profile, userEmail, onSave }: EditProfileModalProps) {
   const [displayName, setDisplayName] = useState('');
   const [city, setCity] = useState('');
   const [blockRemindersEnabled, setBlockRemindersEnabled] = useState(false);
+  const [agentAutonomous, setAgentAutonomous] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,6 +27,7 @@ export default function EditProfileModal({ open, onClose, profile, userEmail, on
       setDisplayName(currentName);
       setCity(profile?.city ?? '');
       setBlockRemindersEnabled(profile?.block_reminders_enabled ?? false);
+      setAgentAutonomous(profile?.agent_autonomous ?? false);
       setError(null);
     }
   }, [open, profile, userEmail]);
@@ -38,7 +40,9 @@ export default function EditProfileModal({ open, onClose, profile, userEmail, on
     setSaving(true);
     setError(null);
     try {
-      await onSave({ display_name: displayName.trim(), city: city.trim() || null, block_reminders_enabled: blockRemindersEnabled });
+      await onSave({ display_name: displayName.trim(), city: city.trim() || null, block_reminders_enabled: blockRemindersEnabled,
+        agent_autonomous: agentAutonomous,
+      });
       onClose();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Something went wrong saving your profile.');
@@ -116,6 +120,21 @@ export default function EditProfileModal({ open, onClose, profile, userEmail, on
                   <span className="text-orbital-text font-medium">Block reminders</span>
                   <br />
                   Push notifications when a timeblock is about to start, starts, and ends. Requires notifications to be enabled (bell icon in the nav).
+                </label>
+              </div>
+
+              <div className="flex items-start gap-2.5">
+                <input
+                  id="edit-profile-agent-autonomous"
+                  type="checkbox"
+                  checked={agentAutonomous}
+                  onChange={(e) => setAgentAutonomous(e.target.checked)}
+                  className="mt-0.5 rounded border-cosmic-border bg-cosmic-surface-3 text-orbital-accent-1 focus:ring-orbital-accent-1"
+                />
+                <label htmlFor="edit-profile-agent-autonomous" className="text-sm text-orbital-text-muted">
+                  <span className="text-orbital-text font-medium">Let Orbital act without asking</span>
+                  <br />
+                  Orbital normally shows a Confirm card before it creates, changes, or deletes anything. Turn this on to let it make changes straight away. You can also say "just do it" in a single message.
                 </label>
               </div>
 

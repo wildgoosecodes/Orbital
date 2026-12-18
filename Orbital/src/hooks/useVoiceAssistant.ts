@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { transcribeAudio } from '../lib/audioTranscription';
+import { type PcmRecording, startPcmRecording, transcribeAudio, type WavAudio } from '../lib/audioTranscription';
 import { speakAloud, unlockAudio } from '../lib/orbitalVoice';
 import type { SendMessageOptions } from './useAssistantChat';
 
@@ -65,8 +65,7 @@ export function useVoiceAssistant({ sendMessage }: UseVoiceAssistantOptions) {
   const [speakingLevel, setSpeakingLevel] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
-  const recordedChunksRef = useRef<Blob[]>([]);
+  const recordingRef = useRef<{ recording: PcmRecording; turn: number } | null>(null);
   const silenceMonitorRef = useRef<(() => void) | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const stopSpeakingRef = useRef<(() => void) | null>(null);
@@ -86,16 +85,16 @@ export function useVoiceAssistant({ sendMessage }: UseVoiceAssistantOptions) {
   }, []);
 
   const handleRecordingComplete = useCallback(
-    async (mimeType: string, turn: number) => {
+    async (audio: WavAudio | null, turn: number) => {
       if (turn !== turnRef.current) return;
-      if (recordedChunksRef.current.length === 0) {
-        setStatus('idle');
+      if (!audio) {
+        setErrorMessage("I didn't catch that — tap and try again.");
+        setStatus('error');
         return;
       }
       setStatus('transcribing');
       try {
-        const blob = new Blob(recordedChunksRef.current, { type: mimeType });
-        const text = await transcribeAudio(blob);
+        const text = await transcribeAudio(audio);
         if (turn !== turnRef.current) return;
 
         setStatus('thinking');
@@ -126,10 +125,26 @@ export function useVoiceAssistant({ sendMessage }: UseVoiceAssistantOptions) {
     [sendMessage],
   );
 
+  // Read through a ref so stopRecording (and therefore reset, which the unmount
+  // effect below depends on) stays stable even though sendMessage changes every render.
+  const handleRecordingCompleteRef = useRef(handleRecordingComplete);
+  useEffect(() => {
+    handleRecordingCompleteRef.current = handleRecordingComplete;
+  }, [handleRecordingComplete]);
+
   const stopRecording = useCallback(() => {
-    const recorder = mediaRecorderRef.current;
-    if (recorder && recorder.state !== 'inactive') recorder.stop();
-  }, []);
+    const active = recordingRef.current;
+    if (!active) return;
+    recordingRef.current = null;
+    const audio = active.recording.stop();
+    stopAllTracks();
+    if (silenceMonitorRef.current) {
+      silenceMonitorRef.current();
+      silenceMonitorRef.current = null;
+    }
+    setMicLevel(0);
+    void handleRecordingCompleteRef.current(audio, active.turn);
+  }, [stopAllTracks]);
 
   /** Also the interrupt: tapping while Orbital is speaking cuts it off and
    *  starts listening. Everything before the first await runs inside the tap. */
@@ -157,27 +172,10 @@ export function useVoiceAssistant({ sendMessage }: UseVoiceAssistantOptions) {
     }
     streamRef.current = stream;
 
-    recordedChunksRef.current = [];
-    const mediaRecorder = new MediaRecorder(stream);
-    mediaRecorderRef.current = mediaRecorder;
-
-    mediaRecorder.addEventListener('dataavailable', (e) => {
-      if (e.data.size > 0) recordedChunksRef.current.push(e.data);
-    });
-    mediaRecorder.addEventListener('stop', async () => {
-      stopAllTracks();
-      if (silenceMonitorRef.current) {
-        silenceMonitorRef.current();
-        silenceMonitorRef.current = null;
-      }
-      setMicLevel(0);
-      await handleRecordingComplete(mediaRecorder.mimeType, turn);
-    });
-
-    mediaRecorder.start();
+    recordingRef.current = { recording: startPcmRecording(stream), turn };
     setStatus('listening');
     silenceMonitorRef.current = startSilenceMonitor(stream, setMicLevel, stopRecording);
-  }, [handleRecordingComplete, stopAllTracks, stopRecording, stopSpeaking]);
+  }, [stopRecording, stopSpeaking]);
 
   const reset = useCallback(() => {
     turnRef.current++;

@@ -25,7 +25,10 @@ export default function Dashboard() {
   // One shared conversation — the desktop-sidebar and mobile-tab assistant panels
   // are both mounted simultaneously (CSS-hidden depending on viewport), so they'd
   // silently diverge into two different conversations if each managed its own state.
-  const assistantChat = useAssistantChat();
+  const assistantChat = useAssistantChat(session?.user.id ?? '', {
+    // The agent's open_view tool: "home" is the index route, the rest map to their tabs.
+    onOpenView: (view) => navigate(view === 'home' ? TAB_PATHS.overview : TAB_PATHS[view]),
+  });
 
   if (!session) return null;
   const userId = session.user.id;
@@ -37,6 +40,14 @@ export default function Dashboard() {
 
   function handleNavigate(tab: Tab) {
     navigate(TAB_PATHS[tab]);
+  }
+
+  /** The home ask bar feeds the shared conversation. The assistant side panel
+   *  only shows at xl (1280px+), so on narrower screens jump to the Assistant
+   *  tab to show the reply. */
+  function handleAsk(text: string) {
+    void assistantChat.sendMessage(text);
+    if (!window.matchMedia('(min-width: 1280px)').matches) navigate(TAB_PATHS.assistant);
   }
 
   const currentTabId = (location.pathname.replace(/^\/app\/?/, '').split('/')[0] || 'overview') as Tab;
@@ -54,7 +65,7 @@ export default function Dashboard() {
           onSignOut={() => supabase.auth.signOut()}
         />
       }
-      assistant={<AIAssistantPanel {...assistantChat} onOpenVoiceMode={() => setVoiceModeOpen(true)} />}
+      assistant={<AIAssistantPanel {...assistantChat} userId={userId} onOpenVoiceMode={() => setVoiceModeOpen(true)} />}
     >
       <VoiceMode
         open={voiceModeOpen}
@@ -96,6 +107,7 @@ export default function Dashboard() {
                     userEmail={userEmail}
                     profile={profile}
                     onNavigate={handleNavigate}
+                    onAsk={handleAsk}
                     onOpenVoiceMode={() => setVoiceModeOpen(true)}
                   />
                 }
@@ -104,7 +116,7 @@ export default function Dashboard() {
                 path="assistant"
                 element={
                   <div className="h-[calc(100dvh-8rem)] xl:hidden bg-cosmic-surface border border-cosmic-border rounded-xl overflow-hidden">
-                    <AIAssistantPanel {...assistantChat} onOpenVoiceMode={() => setVoiceModeOpen(true)} />
+                    <AIAssistantPanel {...assistantChat} userId={userId} onOpenVoiceMode={() => setVoiceModeOpen(true)} />
                   </div>
                 }
               />

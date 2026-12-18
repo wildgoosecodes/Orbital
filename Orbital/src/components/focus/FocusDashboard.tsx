@@ -20,6 +20,7 @@ interface FocusDashboardProps {
   userEmail: string;
   profile: Profile | null;
   onNavigate: (tab: Tab) => void;
+  onAsk: (text: string) => void;
   onOpenVoiceMode: () => void;
 }
 
@@ -29,7 +30,7 @@ interface ActiveFocusSession {
   startedAt: string;
 }
 
-export default function FocusDashboard({ userId, userEmail, profile, onNavigate, onOpenVoiceMode }: FocusDashboardProps) {
+export default function FocusDashboard({ userId, userEmail, profile, onNavigate, onAsk, onOpenVoiceMode }: FocusDashboardProps) {
   const { tasks, loading, addTask, setStatus, setFocusFields, pinNow } = useTasks(userId);
   const { goals } = useGoals(userId);
   const { habits, loading: habitsLoading } = useHabits(userId);
@@ -79,7 +80,7 @@ export default function FocusDashboard({ userId, userEmail, profile, onNavigate,
 
   return (
     <div className="max-w-lg mx-auto space-y-6">
-      <FocusHeader name={name} onOpenVoiceMode={onOpenVoiceMode} />
+      <FocusHeader name={name} onAsk={onAsk} onOpenVoiceMode={onOpenVoiceMode} />
 
       {loading ? (
         <p className="text-sm text-orbital-text-faint text-center">Loading...</p>
