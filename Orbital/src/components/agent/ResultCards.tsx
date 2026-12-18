@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CalendarClock, Flame, Target } from 'lucide-react';
 import type { ResultCard } from '../../hooks/useAssistantChat';
+import VisualCard from './VisualCard';
 
 interface ResultCardsProps {
   cards: ResultCard[];
@@ -209,6 +210,8 @@ export default function ResultCards({ cards, taskStatus, onToggleTask }: ResultC
             return <AnalyticsCard key={i} card={card} />;
           case 'schedule':
             return <ScheduleCard key={i} card={card} />;
+          case 'visual':
+            return <VisualCard key={i} card={card} />;
         }
       })}
     </div>

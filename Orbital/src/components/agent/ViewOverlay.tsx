@@ -42,7 +42,8 @@ export default function ViewOverlay({ view, userId, onClose }: ViewOverlayProps)
           <motion.aside
             role="dialog"
             aria-label={TITLES[view]}
-            className="flex h-full w-full max-w-3xl flex-col border-l border-cosmic-border bg-cosmic-bg"
+            // On phones the navigation island floats above panels, so the header starts below it.
+            className="flex h-full w-full max-w-3xl flex-col border-l border-cosmic-border bg-cosmic-bg pt-[calc(env(safe-area-inset-top)+3.75rem)] md:pt-[env(safe-area-inset-top)]"
             initial={{ x: 40, opacity: 0 }}
             animate={{ x: 0, opacity: 1 }}
             exit={{ x: 40, opacity: 0 }}

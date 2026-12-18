@@ -28,8 +28,10 @@ import EditProfileModal from '../components/profile/EditProfileModal';
 import WhatsNewModal from '../components/changelog/WhatsNewModal';
 import { hasUnseenChangelog, markChangelogSeen } from '../data/changelog';
 import ResultCards from '../components/agent/ResultCards';
+import MessageMarkdown from '../components/agent/MessageMarkdown';
 import CommandPalette, { type PaletteCommand } from '../components/agent/CommandPalette';
 import ViewOverlay, { type OverlayView } from '../components/agent/ViewOverlay';
+import MobileIsland from '../components/agent/MobileIsland';
 import { useAuth } from '../hooks/useAuth';
 import { useProfile } from '../hooks/useProfile';
 import { useTasks } from '../hooks/useTasks';
@@ -189,14 +191,14 @@ export default function AgentPage() {
   );
 
   return (
-    <div className="flex h-[100dvh] bg-cosmic-bg text-orbital-text">
+    <div className="flex h-[100dvh] bg-cosmic-bg pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] text-orbital-text">
       {/* Chat list: a column on large screens, a slide-in drawer below that. */}
       <aside className="hidden w-72 flex-shrink-0 border-r border-cosmic-border bg-cosmic-surface lg:block">{drawer}</aside>
       <AnimatePresence>
         {drawerOpen && (
-          <motion.div className="fixed inset-0 z-30 bg-black/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawerOpen(false)}>
+          <motion.div className="fixed inset-0 z-[46] bg-black/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawerOpen(false)}>
             <motion.aside
-              className="h-full w-72 max-w-[85vw] border-r border-cosmic-border bg-cosmic-surface"
+              className="h-full w-72 max-w-[85vw] border-r border-cosmic-border bg-cosmic-surface pt-[env(safe-area-inset-top)]"
               initial={{ x: -24, opacity: 0 }}
               animate={{ x: 0, opacity: 1 }}
               exit={{ x: -24, opacity: 0 }}
@@ -209,7 +211,15 @@ export default function AgentPage() {
       </AnimatePresence>
 
       <main className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-1 px-3 py-2 sm:px-4">
+        <MobileIsland
+          activeView={overlay}
+          onOpenChats={() => setDrawerOpen(true)}
+          onToggleView={(view) => setOverlay((open) => (open === view ? null : view))}
+          onOpenNowLater={() => navigate('/app/home')}
+          onOpenMenu={() => setPaletteOpen(true)}
+        />
+        {/* On phones the island replaces this header. */}
+        <header className="hidden items-center gap-1 px-3 py-2 sm:px-4 md:flex">
           <button onClick={() => setDrawerOpen(true)} aria-label="Open chats" className={`${iconButton} lg:hidden`}>
             <Menu size={18} />
           </button>
@@ -274,11 +284,13 @@ export default function AgentPage() {
                 {messages.map((m, i) => (
                   <div key={m.id ?? i} className={`flex flex-col gap-2 ${m.role === 'user' ? 'items-end' : 'items-start'}`}>
                     <div
-                      className={`max-w-[85%] min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-2xl px-4 py-2.5 text-[15px] leading-relaxed ${
-                        m.role === 'user' ? 'bg-orbital-accent-1 text-orbital-text' : 'text-orbital-text'
+                      className={`min-w-0 [overflow-wrap:anywhere] text-[15px] leading-relaxed text-orbital-text ${
+                        m.role === 'user'
+                          ? 'max-w-[85%] whitespace-pre-wrap rounded-2xl bg-orbital-accent-1 px-4 py-2.5'
+                          : 'w-full px-1' // Orbital's replies are open text (with visuals below), not a bubble.
                       }`}
                     >
-                      {m.content}
+                      {m.role === 'assistant' ? <MessageMarkdown>{m.content}</MessageMarkdown> : m.content}
                     </div>
                     {m.role === 'assistant' && m.metadata?.cards?.length ? (
                       <ResultCards cards={m.metadata.cards} taskStatus={taskStatus} onToggleTask={(id, done) => setStatus(id, done ? 'done' : 'todo')} />

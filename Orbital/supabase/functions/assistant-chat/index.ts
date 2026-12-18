@@ -2,7 +2,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/cors.ts';
 import { type ChatMessage, createModelProvider, ModelError, type ToolDef, type ToolResult } from '../_shared/llm/index.ts';
 import { getAnalytics, getGoalsOverview, getHabitStreaks } from './insights.ts';
-import { type Card, cardFor, mergeCards } from './cards.ts';
+import { buildVisual, type Card, cardFor, mergeCards } from './cards.ts';
 import {
   type ActionOutcome,
   AWAITING_CONFIRMATION,
@@ -55,6 +55,9 @@ Looking back and checking in — pick the dedicated tool rather than reconstruct
 - Streaks and habit consistency → get_habit_streaks.
 - "How was my week/month?" → get_analytics, and lead with one or two meaningful changes versus the previous period rather than reciting every number.
 When the user asks to see a part of the app ("show my calendar", "open my tasks"), call open_view.
+
+Visuals (when show_visual is available): the user can see charts and tables in the chat, so show, don't just tell. Whenever an answer involves numbers to compare, a trend, a breakdown, progress toward something, or a schedule, fetch the real data and call show_visual, then keep your text to a sentence or two of insight (what stands out, what to do next) instead of listing every number. Pick the simplest kind that fits: stats for 2–4 headline numbers, bar to compare, line for change over time, breakdown for parts of a whole, progress for items against a target, timeline for a sequence, table for detailed rows. Never invent or estimate numbers for a visual.
+Your text renders as Markdown: short paragraphs, **bold** sparingly for the key point, bullet lists for three or more items. Prefer show_visual over Markdown tables for data.
 
 Goals are flat (no year/quarter hierarchy) — each has a title, a period_type (weekly/quarterly/yearly, used only to compute a default review window), an optional deadline, and progress computed automatically from its linked Tasks/Habits. A Goal, Task, or Habit created without linking up via goal_id is disconnected from the user's plan — avoid that by default.
 When the user describes an ambition (e.g. "I want to get an internship by fall", "I want to run a marathon this year without burning out") or asks for planning help, reason through it using S.M.A.R.T. criteria before proposing anything — silently, then explain the relevant parts conversationally in your reply (never as a labeled S/M/A/R/T list or template):
@@ -344,6 +347,56 @@ const tools: ToolDef[] = [
       type: 'object',
       properties: { view: { type: 'string', enum: ['home', 'tasks', 'calendar', 'habits', 'goals'] } },
       required: ['view'],
+    },
+  },
+  {
+    name: 'show_visual',
+    description:
+      'Draw a visual in the chat — a chart, table, or progress view — whenever it makes information easier to grasp than prose: comparisons, trends over time, breakdowns, progress toward targets, schedules, or a few headline numbers. Only use real numbers from other tools (call them first); never invent data. Keep your text short and let the visual carry the detail rather than repeating every number. You can call it more than once in a reply.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        kind: {
+          type: 'string',
+          enum: ['bar', 'line', 'breakdown', 'progress', 'stats', 'table', 'timeline'],
+          description:
+            'bar: compare values across categories. line: a trend over time. breakdown: parts of one whole (≤4 parts; group the rest into "Other"). progress: items measured against a target. stats: 2–4 headline numbers. table: rows and columns. timeline: things in time order.',
+        },
+        title: { type: 'string' },
+        subtitle: { type: 'string' },
+        unit: { type: 'string', description: "Optional unit for values, e.g. 'min', '%', 'tasks'." },
+        labels: { type: 'array', items: { type: 'string' }, description: 'bar/line: the categories or dates along the x-axis, in order.' },
+        series: {
+          type: 'array',
+          description: 'bar/line: 1–4 series, each with exactly one value per label.',
+          items: {
+            type: 'object',
+            properties: { name: { type: 'string' }, values: { type: 'array', items: { type: 'number' } } },
+            required: ['name', 'values'],
+          },
+        },
+        items: {
+          type: 'array',
+          description: 'breakdown: label + value per part. progress: label + value + target. stats: label + value, with an optional note such as "+3 vs last week".',
+          items: {
+            type: 'object',
+            properties: { label: { type: 'string' }, value: { type: 'number' }, target: { type: 'number' }, note: { type: 'string' } },
+            required: ['label', 'value'],
+          },
+        },
+        columns: { type: 'array', items: { type: 'string' }, description: 'table: column headings (≤6).' },
+        rows: { type: 'array', items: { type: 'array', items: { type: 'string' } }, description: 'table: one array of cell text per row.' },
+        events: {
+          type: 'array',
+          description: 'timeline: entries with an ISO start (and optional end).',
+          items: {
+            type: 'object',
+            properties: { label: { type: 'string' }, start: { type: 'string' }, end: { type: 'string' }, note: { type: 'string' } },
+            required: ['label', 'start'],
+          },
+        },
+      },
+      required: ['kind', 'title'],
     },
   },
 ];
@@ -720,7 +773,10 @@ async function runAgent(
 ): Promise<AgentResult> {
   // Only clients that act on returned actions get open_view; otherwise the model
   // would claim to open a view that never appears.
-  const availableTools = canOpenViews ? tools : tools.filter((t) => t.name !== 'open_view');
+  // Visuals only render in the persisted-chat client (trackWrites), so others don't get the tool.
+  const availableTools = tools.filter(
+    (t) => (t.name !== 'open_view' || canOpenViews) && (t.name !== 'show_visual' || trackWrites),
+  );
   const actions: ClientAction[] = [];
   const proposed: ProposedAction[] = [];
   const executed: string[] = [];
@@ -730,7 +786,9 @@ async function runAgent(
     actions,
     proposed,
     executed,
-    cards: proposed.length || executed.length ? [] : mergeCards(cards),
+    // On turns that change data, automatic lookup cards are noise (the lookup was just finding
+    // the item); visuals the agent drew on purpose still show.
+    cards: mergeCards(proposed.length || executed.length ? cards.filter((c) => c.type === 'visual') : cards),
   });
   const today = new Date().toISOString().slice(0, 10);
   const model = createModelProvider();
@@ -755,6 +813,12 @@ async function runAgent(
     const results: ToolResult[] = [];
     for (const call of response.toolCalls) {
       try {
+        if (call.name === 'show_visual') {
+          // Validation errors go back to the model so it can fix the data and retry.
+          cards.push(buildVisual(call.args));
+          results.push({ callId: call.id, name: call.name, result: { shown: true } });
+          continue;
+        }
         const isWrite = WRITE_TOOLS.has(call.name);
         // Described before running, so a delete can still look up the name of what it removes.
         const needsConfirmation =

@@ -35,7 +35,23 @@ export type ResultCard =
       previous: { tasks_completed: number; habit_consistency_percent: number | null; focus_minutes: number };
       by_day: { date: string; completed: number }[];
     }
-  | { type: 'schedule'; items: { id: string; kind: 'event' | 'block'; title: string; start_at: string; end_at: string | null }[]; more: number };
+  | { type: 'schedule'; items: { id: string; kind: 'event' | 'block'; title: string; start_at: string; end_at: string | null }[]; more: number }
+  | VisualResultCard;
+
+/** A chart/table/progress view Orbital drew with its show_visual tool (validated server-side in cards.ts). */
+export interface VisualResultCard {
+  type: 'visual';
+  kind: 'bar' | 'line' | 'breakdown' | 'progress' | 'stats' | 'table' | 'timeline';
+  title: string;
+  subtitle?: string;
+  unit?: string;
+  labels?: string[];
+  series?: { name: string; values: number[] }[];
+  items?: { label: string; value: number; target?: number; note?: string }[];
+  columns?: string[];
+  rows?: string[][];
+  events?: { label: string; start: string; end?: string; note?: string }[];
+}
 
 export interface MessageMetadata {
   cards?: ResultCard[];
