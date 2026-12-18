@@ -15,7 +15,30 @@ export interface ProposedAction {
 
 export type Decision = 'confirm' | 'cancel';
 
+/** Structured data Orbital looked up, rendered under its reply (built server-side in assistant-chat/cards.ts). */
+export type ResultCard =
+  | { type: 'tasks'; title: string; items: { id: string; title: string; status: string; due_date: string | null }[]; more: number }
+  | {
+      type: 'goals';
+      items: { id: string; title: string; progress: number; deadline: string | null; days_left: number | null; done: number; total: number }[];
+      more: number;
+    }
+  | {
+      type: 'habits';
+      items: { id: string; name: string; streak: number; longest: number; done_today: boolean; consistency: number | null }[];
+      more: number;
+    }
+  | {
+      type: 'analytics';
+      range: string;
+      current: { tasks_completed: number; habit_consistency_percent: number | null; focus_minutes: number };
+      previous: { tasks_completed: number; habit_consistency_percent: number | null; focus_minutes: number };
+      by_day: { date: string; completed: number }[];
+    }
+  | { type: 'schedule'; items: { id: string; kind: 'event' | 'block'; title: string; start_at: string; end_at: string | null }[]; more: number };
+
 export interface MessageMetadata {
+  cards?: ResultCard[];
   pending_actions?: ProposedAction[];
   /** Changes made straight away (autonomous mode or "just do it"). */
   executed?: string[];

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { LogOut, Menu, Pencil, X } from 'lucide-react';
 import OrbitalMark from '../brand/OrbitalMark';
@@ -51,12 +51,13 @@ export default function TopNav({ userId, userEmail, profile, onUpdateProfile, on
   return (
     <div className="border-b border-cosmic-border bg-cosmic-surface">
       <div className="flex items-center justify-between gap-3 px-4 md:px-6 py-3">
-        <div className="flex items-center gap-2.5 flex-shrink-0">
+        {/* Back to Orbital AI, which is the app at /app. */}
+        <Link to="/app" title="Back to Orbital AI" className="flex items-center gap-2.5 flex-shrink-0">
           <OrbitalMark size={24} />
           <span className="font-display font-bold tracking-wide text-orbital-text uppercase text-sm hidden sm:inline">
             Orbital
           </span>
-        </div>
+        </Link>
 
         <nav className="hidden md:flex items-center gap-0.5 bg-cosmic-surface-2 border border-cosmic-border rounded-full p-1">
           {TABS.filter((t) => !t.xlHidden).map(({ tab, label }) => (

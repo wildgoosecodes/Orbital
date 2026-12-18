@@ -13,7 +13,8 @@ export const TABS: { tab: Tab; label: string; icon: typeof LayoutDashboard; xlHi
 ];
 
 export const TAB_PATHS: Record<Tab, string> = {
-  overview: '/app',
+  // /app itself is Orbital AI (pages/AgentPage); the classic home lives here.
+  overview: '/app/home',
   tasks: '/app/tasks',
   calendar: '/app/calendar',
   habits: '/app/habits',

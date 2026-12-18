@@ -12,6 +12,32 @@ export interface ChangelogEntry {
 /** Newest first. Add a new entry here whenever a shipped batch of work is worth telling users about. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '0.6',
+    date: '2026-12-18',
+    features: [
+      {
+        title: 'Orbital AI is the app',
+        description:
+          'Orbital opens straight into a conversation now. Ask for what you need, and it shows your tasks, goals, streaks, schedule, and weekly progress right in the chat.',
+      },
+      {
+        title: 'Everything else is Ctrl+K away',
+        description:
+          'Press Ctrl+K (⌘K on Mac) to open Tasks, Calendar, Habits, Goals, or Now & Later, jump back to a chat, or change settings. You can also just say "show my calendar".',
+      },
+      {
+        title: 'You stay in control',
+        description:
+          'Before Orbital creates, changes, or deletes anything, it shows exactly what it will do and waits for you to confirm. Prefer it to just act? Say "just do it", or turn on "Let Orbital act without asking" in your profile.',
+      },
+      {
+        title: 'Chats you can come back to',
+        description:
+          'Conversations are kept for 7 days after your last message. Star one to keep it for good.',
+      },
+    ],
+  },
+  {
     version: '0.5',
     date: '2026-10-01',
     features: [

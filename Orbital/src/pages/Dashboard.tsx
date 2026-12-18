@@ -26,7 +26,7 @@ export default function Dashboard() {
   // are both mounted simultaneously (CSS-hidden depending on viewport), so they'd
   // silently diverge into two different conversations if each managed its own state.
   const assistantChat = useAssistantChat(session?.user.id ?? '', {
-    // The agent's open_view tool: "home" is the index route, the rest map to their tabs.
+    // The agent's open_view tool: "home" is the classic home (/app/home), the rest map to their tabs.
     onOpenView: (view) => navigate(view === 'home' ? TAB_PATHS.overview : TAB_PATHS[view]),
   });
 
@@ -50,7 +50,9 @@ export default function Dashboard() {
     if (!window.matchMedia('(min-width: 1280px)').matches) navigate(TAB_PATHS.assistant);
   }
 
-  const currentTabId = (location.pathname.replace(/^\/app\/?/, '').split('/')[0] || 'overview') as Tab;
+  const pathTab = location.pathname.replace(/^\/app\/?/, '').split('/')[0];
+  // The classic home is /app/home (/app itself is Orbital AI).
+  const currentTabId = (pathTab === 'home' || !pathTab ? 'overview' : pathTab) as Tab;
   const showTabHeader = currentTabId !== 'overview' && currentTabId !== 'assistant';
   const currentTabLabel = TABS.find((t) => t.tab === currentTabId)?.label ?? currentTabId;
 
@@ -100,7 +102,7 @@ export default function Dashboard() {
           ) : (
             <Routes>
               <Route
-                index
+                path="home"
                 element={
                   <FocusDashboard
                     userId={userId}

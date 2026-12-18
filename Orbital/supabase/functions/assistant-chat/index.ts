@@ -2,6 +2,7 @@ import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
 import { corsHeaders } from '../_shared/cors.ts';
 import { type ChatMessage, createModelProvider, ModelError, type ToolDef, type ToolResult } from '../_shared/llm/index.ts';
 import { getAnalytics, getGoalsOverview, getHabitStreaks } from './insights.ts';
+import { type Card, cardFor, mergeCards } from './cards.ts';
 import {
   type ActionOutcome,
   AWAITING_CONFIRMATION,
@@ -705,6 +706,8 @@ interface AgentResult {
   actions: ClientAction[];
   proposed: ProposedAction[];
   executed: string[];
+  /** Result cards from read tools — only for turns that didn't change anything. */
+  cards: Card[];
 }
 
 /** Runs the model/tool loop to completion; returns the reply text, client actions, and any proposed or executed writes. */
@@ -721,7 +724,14 @@ async function runAgent(
   const actions: ClientAction[] = [];
   const proposed: ProposedAction[] = [];
   const executed: string[] = [];
-  const done = (reply: string): AgentResult => ({ reply, actions, proposed, executed });
+  const cards: Card[] = [];
+  const done = (reply: string): AgentResult => ({
+    reply,
+    actions,
+    proposed,
+    executed,
+    cards: proposed.length || executed.length ? [] : mergeCards(cards),
+  });
   const today = new Date().toISOString().slice(0, 10);
   const model = createModelProvider();
 
@@ -758,6 +768,15 @@ async function runAgent(
         }
         const result = await runTool(supabase, userId, call.name, call.args, actions);
         if (isWrite && trackWrites) executed.push(summary);
+        if (!isWrite && trackWrites) {
+          // A card is a nicety: if building one ever fails, the tool still succeeded.
+          try {
+            const card = cardFor(call.name, call.args, result);
+            if (card) cards.push(card);
+          } catch (err) {
+            console.error('Could not build a result card for', call.name, err);
+          }
+        }
         results.push({ callId: call.id, name: call.name, result });
       } catch (err) {
         results.push({ callId: call.id, name: call.name, error: err instanceof Error ? err.message : String(err) });
@@ -929,7 +948,7 @@ Deno.serve(async (req) => {
         userMessageId = saved.id;
       }
 
-      const { reply, actions, proposed, executed } = await runAgent(
+      const { reply, actions, proposed, executed, cards } = await runAgent(
         supabase,
         user.id,
         systemPrompt,
@@ -952,7 +971,7 @@ Deno.serve(async (req) => {
         role: 'assistant',
         content: reply,
         created_at: new Date().toISOString(),
-        metadata: proposed.length || executed.length ? { pending_actions: proposed, executed } : null,
+        metadata: proposed.length || executed.length || cards.length ? { pending_actions: proposed, executed, cards } : null,
       };
       const { data: savedRows, error: saveError } = await supabase
         .from('messages')

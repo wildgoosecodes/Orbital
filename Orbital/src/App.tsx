@@ -16,6 +16,7 @@ import UpdateToast from './components/UpdateToast';
 // to the public landing page downloads.
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Onboarding = lazy(() => import('./pages/Onboarding'));
+const AgentPage = lazy(() => import('./pages/AgentPage'));
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { session, loading } = useAuth();
@@ -49,6 +50,17 @@ export default function App() {
               }
             />
             <Route path="/" element={<LandingPage />} />
+            {/* Orbital AI, the agent-first interface (spec 03), is the app. The classic
+                dashboard's tabs live under it (/app/home, /app/tasks, ...) via Dashboard. */}
+            <Route
+              path="/app"
+              element={
+                <ProtectedRoute>
+                  <AgentPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="/app/agent" element={<Navigate to="/app" replace />} />
             <Route
               path="/app/*"
               element={
